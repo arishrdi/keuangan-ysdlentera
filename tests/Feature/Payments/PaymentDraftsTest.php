@@ -37,7 +37,7 @@ it('saves a draft without proof and leaves the bill payable', function () {
         ->call('saveDraft')
         ->assertHasNoErrors()
         ->assertSet('allocations', [])
-        ->assertSee('Draft pembayaran')
+        ->assertSee('Menunggu pembayaran')
         ->assertSee('Rp250.000');
 
     $draft = PaymentDraft::query()->sole();
@@ -80,7 +80,7 @@ it('drops a draft whose bills were paid elsewhere', function () {
 
     $this->actingAs($guardian);
 
-    Livewire::test('pages::guardian.bills')->assertDontSee('Draft pembayaran');
+    Livewire::test('pages::guardian.bills')->assertDontSee('Menunggu pembayaran');
 
     expect(PaymentDraft::query()->exists())->toBeFalse();
 });

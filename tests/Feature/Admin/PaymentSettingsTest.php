@@ -1,7 +1,9 @@
 <?php
 
+use App\Enums\BillingCycle;
 use App\Enums\PaymentChannelType;
 use App\Models\AcademicYear;
+use App\Models\Bill;
 use App\Models\CashAccount;
 use App\Models\FeeRate;
 use App\Models\Level;
@@ -37,6 +39,72 @@ it('toggles whether a category may be paid in installments', function () {
     Livewire::test('pages::admin.fee-rates')->call('toggleInstallable', $spp->id);
 
     expect($spp->refresh()->is_installable)->toBeTrue();
+});
+
+it('adds a payment category that is active for every level', function () {
+    $this->actingAs(User::factory()->admin()->create());
+    [$paud, $sd] = [Level::factory()->paud()->create(), Level::factory()->sd()->create()];
+
+    Livewire::test('pages::admin.fee-rates')
+        ->call('createCategory')
+        ->set('category_name', 'Kegiatan Tahunan')
+        ->set('category_billing_cycle', BillingCycle::OneTime->value)
+        ->set('category_is_installable', true)
+        ->call('saveCategory')
+        ->assertHasNoErrors();
+
+    $category = PaymentCategory::query()->sole();
+
+    expect($category)
+        ->code->toBe('KEGIATAN_TAHUNAN')
+        ->billing_cycle->toBe(BillingCycle::OneTime)
+        ->is_installable->toBeTrue()
+        ->and($category->isActiveFor($paud))->toBeTrue()
+        ->and($category->isActiveFor($sd))->toBeTrue();
+});
+
+it('rejects a duplicate category name and a per-item cycle for a new category', function () {
+    $this->actingAs(User::factory()->admin()->create());
+    PaymentCategory::factory()->dpp()->create();
+
+    Livewire::test('pages::admin.fee-rates')
+        ->call('createCategory')
+        ->set('category_name', 'DPP')
+        ->set('category_billing_cycle', BillingCycle::Itemized->value)
+        ->call('saveCategory')
+        ->assertHasErrors(['category_name', 'category_billing_cycle']);
+});
+
+it('renames a category but keeps the billing cycle once it has bills', function () {
+    $this->actingAs(User::factory()->admin()->create());
+    $spp = PaymentCategory::factory()->spp()->create();
+    Bill::factory()->create(['payment_category_id' => $spp->id]);
+
+    Livewire::test('pages::admin.fee-rates')
+        ->call('editCategory', $spp->id)
+        ->set('category_name', 'SPP Bulanan')
+        ->set('category_billing_cycle', BillingCycle::OneTime->value)
+        ->call('saveCategory')
+        ->assertHasNoErrors();
+
+    expect($spp->refresh())
+        ->name->toBe('SPP Bulanan')
+        ->billing_cycle->toBe(BillingCycle::Monthly);
+});
+
+it('deletes an unused category with its rates but keeps one that has bills', function () {
+    $this->actingAs(User::factory()->admin()->create());
+    $unused = PaymentCategory::factory()->create();
+    FeeRate::factory()->create(['payment_category_id' => $unused->id]);
+    $billed = PaymentCategory::factory()->create();
+    Bill::factory()->create(['payment_category_id' => $billed->id]);
+
+    Livewire::test('pages::admin.fee-rates')
+        ->call('deleteCategory', $unused->id)
+        ->call('deleteCategory', $billed->id);
+
+    expect(PaymentCategory::query()->pluck('id')->all())->toBe([$billed->id])
+        ->and(FeeRate::query()->count())->toBe(0);
 });
 
 it('saves a rate for the active academic year and rejects a duplicate', function () {

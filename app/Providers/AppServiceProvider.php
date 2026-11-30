@@ -53,6 +53,8 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::define('manage-budgets', fn (User $user): bool => $user->hasRole(Role::Treasurer));
 
+        Gate::define('record-savings', fn (User $user): bool => $user->hasRole(Role::Foundation, Role::Teller));
+
         Gate::define('manage-savings', fn (User $user): bool => $user->hasRole(Role::Foundation));
 
         Gate::define('view-savings', fn (User $user): bool => $user->hasRole(Role::Principal, Role::Foundation));

@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Models\AcademicYear;
 use App\Models\CashAccount;
+use App\Models\PaymentCategory;
 use App\Models\PaymentChannel;
 use App\Models\Student;
 use App\Models\TransactionCategory;
@@ -35,6 +36,9 @@ class DeleteUnusedRecord
         CashAccount::class => [
             ['cash_transactions', 'cash_account_id'],
             ['payment_channels', 'cash_account_id'],
+        ],
+        PaymentCategory::class => [
+            ['bills', 'payment_category_id'],
         ],
         PaymentChannel::class => [
             ['payments', 'payment_channel_id'],

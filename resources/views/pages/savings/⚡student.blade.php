@@ -34,6 +34,12 @@ new class extends Component {
     }
 
     #[Computed]
+    public function canRecord(): bool
+    {
+        return Gate::allows('record-savings');
+    }
+
+    #[Computed]
     public function canManage(): bool
     {
         return Gate::allows('manage-savings');
@@ -80,7 +86,7 @@ new class extends Component {
 
     public function open(string $type): void
     {
-        $this->authorize('manage-savings');
+        $this->authorize($type === SavingsTransactionType::OpeningBalance->value ? 'manage-savings' : 'record-savings');
         $this->resetValidation();
 
         $this->type = SavingsTransactionType::from($type)->value;
@@ -97,7 +103,7 @@ new class extends Component {
 
     public function save(SavingsLedger $ledger): void
     {
-        $this->authorize('manage-savings');
+        $this->authorize($this->type === SavingsTransactionType::OpeningBalance->value ? 'manage-savings' : 'record-savings');
 
         $this->validate([
             'type' => ['required', Rule::enum(SavingsTransactionType::class)],
@@ -159,14 +165,14 @@ new class extends Component {
         :meta="[$student->level->name, 'Kelas '.($student->currentEnrollment?->classroom->name ?? '-'), 'NIS '.($student->nis ?? '-'), $student->status->label()]"
     >
         <x-slot:actions>
-            @if ($this->canManage)
+            @if ($this->canRecord)
                 @if ($student->status === \App\Enums\StudentStatus::Active)
                     <button type="button" class="btn btn-primary" wire:click="open('setoran')">Setor</button>
                 @endif
                 <button type="button" class="btn btn-outline" wire:click="open('penarikan')" @disabled($this->balance === 0)>Tarik</button>
-                @unless ($this->hasOpeningBalance)
+                @if ($this->canManage && ! $this->hasOpeningBalance)
                     <button type="button" class="btn btn-ghost" wire:click="open('saldo_awal')">Saldo awal</button>
-                @endunless
+                @endif
             @endif
         </x-slot:actions>
     </x-page-header>
@@ -223,7 +229,7 @@ new class extends Component {
         </table>
     </div>
 
-    @if ($this->canManage)
+    @if ($this->canRecord)
         <x-modal name="savings-entry" :title="\App\Enums\SavingsTransactionType::from($type)->label().' tabungan'">
             <form wire:submit="save" class="space-y-4">
                 <div class="rounded-box bg-base-200 p-3 text-sm">Saldo saat ini: <strong>{{ \Illuminate\Support\Number::rupiah($this->balance) }}</strong></div>

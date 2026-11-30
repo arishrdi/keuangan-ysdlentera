@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
- * One of the payment categories: Infak, DPP, Bangunan, Seragam, SPP.
+ * A payment category such as Infak, DPP, Bangunan, Seragam or SPP. Admins may add their own.
  *
  * @property int $id
  * @property string $code
@@ -72,6 +72,14 @@ class PaymentCategory extends Model
     public function feeRates(): HasMany
     {
         return $this->hasMany(FeeRate::class);
+    }
+
+    /**
+     * @return HasMany<Bill, $this>
+     */
+    public function bills(): HasMany
+    {
+        return $this->hasMany(Bill::class);
     }
 
     /**

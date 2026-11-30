@@ -209,7 +209,7 @@ new #[Title('Tagihan Anak')] class extends Component {
 
         $this->reset('allocations', 'channelId', 'proof', 'notes', 'draftId');
         $this->dispatch('close-modal', name: 'pay');
-        $this->dispatch('toast', variant: 'success', text: 'Draft pembayaran disimpan. Lanjutkan kapan saja untuk mengirim bukti.');
+        $this->dispatch('toast', variant: 'success', text: 'Disimpan sebagai menunggu pembayaran. Lanjutkan kapan saja untuk mengirim bukti.');
         unset($this->drafts);
     }
 
@@ -237,7 +237,7 @@ new #[Title('Tagihan Anak')] class extends Component {
             $this->reset('allocations', 'channelId', 'notes', 'draftId');
         }
 
-        $this->dispatch('toast', variant: 'success', text: 'Draft pembayaran dihapus.');
+        $this->dispatch('toast', variant: 'success', text: 'Pembayaran yang menunggu dihapus.');
         unset($this->drafts);
     }
 
@@ -283,7 +283,7 @@ new #[Title('Tagihan Anak')] class extends Component {
 }; ?>
 
 <div class="pb-28">
-    <x-guardian.band title="Tagihan" description="Pilih tagihan, transfer ke rekening atau QRIS sekolah, lalu unggah buktinya. Bisa disimpan dulu sebagai draft.">
+    <x-guardian.band title="Tagihan" description="Pilih tagihan, transfer ke rekening atau QRIS sekolah, lalu unggah buktinya. Bisa disimpan dulu sebagai menunggu pembayaran.">
         @if ($this->children->count() > 1)
             <x-guardian.child-pills :children="$this->children" :active="$studentId" />
         @endif
@@ -308,7 +308,7 @@ new #[Title('Tagihan Anak')] class extends Component {
 
         @if ($this->drafts->isNotEmpty())
             <section class="panel p-4" aria-labelledby="draft-title">
-                <h2 id="draft-title" class="font-semibold">Draft pembayaran</h2>
+                <h2 id="draft-title" class="font-semibold">Menunggu pembayaran</h2>
                 <p class="text-sm text-base-content/65">Belum dikirim. Lanjutkan untuk mengunggah bukti transfer.</p>
                 <ul class="mt-3 space-y-2">
                     @foreach ($this->drafts as $draft)
@@ -323,8 +323,8 @@ new #[Title('Tagihan Anak')] class extends Component {
                             <div class="flex gap-2">
                                 <x-confirm-button
                                     :action="'deleteDraft('.$draft->id.')'"
-                                    title="Hapus draft"
-                                    message="Hapus draft pembayaran ini?"
+                                    title="Hapus pembayaran"
+                                    message="Hapus pembayaran yang menunggu ini?"
                                     confirm-label="Hapus"
                                     danger
                                     class="btn btn-sm btn-ghost text-error"
@@ -482,7 +482,7 @@ new #[Title('Tagihan Anak')] class extends Component {
 
             <div class="modal-action flex-wrap">
                 <button type="button" class="btn" x-on:click="$el.closest('dialog').close()">Batal</button>
-                <button type="button" class="btn btn-outline btn-primary" wire:click="saveDraft" wire:loading.attr="disabled">Simpan draft</button>
+                <button type="button" class="btn btn-outline btn-primary" wire:click="saveDraft" wire:loading.attr="disabled">Simpan, bayar nanti</button>
                 <button type="submit" class="btn btn-primary" wire:loading.attr="disabled" @disabled($this->channels->isEmpty())>Kirim bukti pembayaran</button>
             </div>
         </form>

@@ -49,9 +49,9 @@ new #[Title('Tabungan')] class extends Component {
     }
 
     #[Computed]
-    public function canManage(): bool
+    public function canRecord(): bool
     {
-        return Gate::allows('manage-savings');
+        return Gate::allows('record-savings');
     }
 
     #[Computed]
@@ -132,7 +132,8 @@ new #[Title('Tabungan')] class extends Component {
 
     public function open(int $studentId, string $type): void
     {
-        $this->authorize('manage-savings');
+        $this->authorize('record-savings');
+        $this->authorize('access-level', Student::query()->findOrFail($studentId)->level_id);
         $this->resetValidation();
 
         $this->studentId = $studentId;
@@ -145,7 +146,7 @@ new #[Title('Tabungan')] class extends Component {
 
     public function save(SavingsLedger $ledger): void
     {
-        $this->authorize('manage-savings');
+        $this->authorize('record-savings');
 
         $this->validate([
             'type' => ['required', Rule::in([SavingsTransactionType::Deposit->value, SavingsTransactionType::Withdrawal->value])],
@@ -156,6 +157,7 @@ new #[Title('Tabungan')] class extends Component {
 
         $student = $this->student;
         abort_if($student === null, 404);
+        $this->authorize('access-level', $student->level_id);
 
         $entry = $this->type === SavingsTransactionType::Deposit->value
             ? $ledger->deposit($student, $this->amount, Carbon::parse($this->transactedOn), $this->notes ?: null)
@@ -228,7 +230,7 @@ new #[Title('Tabungan')] class extends Component {
                         <td class="text-sm text-base-content/70">{{ $student->last_transacted_on ? \Illuminate\Support\Carbon::parse($student->last_transacted_on)->translatedFormat('j M Y') : '-' }}</td>
                         <td class="text-end font-mono">{{ \Illuminate\Support\Number::rupiah((int) $student->savings_balance) }}</td>
                         <td class="text-end">
-                            @if ($this->canManage)
+                            @if ($this->canRecord)
                                 <div class="flex justify-end gap-1">
                                     @if ($student->status === \App\Enums\StudentStatus::Active)
                                         <button type="button" class="btn btn-xs btn-primary" wire:click="open({{ $student->id }}, 'setoran')">Setor</button>
@@ -249,7 +251,7 @@ new #[Title('Tabungan')] class extends Component {
 
     <div class="mt-4">{{ $this->students->links() }}</div>
 
-    @if ($this->canManage)
+    @if ($this->canRecord)
         <x-modal name="savings-entry" :title="($type === 'setoran' ? 'Setoran' : 'Penarikan').' tabungan'.($this->student ? ' — '.$this->student->name : '')">
             <form wire:submit="save" class="space-y-4">
                 @if ($this->student)

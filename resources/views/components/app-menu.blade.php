@@ -22,7 +22,7 @@
                 ['label' => 'Pemasukan', 'route' => 'finance.incomes', 'icon' => 'arrow-down-tray', 'active' => 'finance.incomes', 'roles' => [Role::Treasurer, Role::Principal, Role::Foundation]],
                 ['label' => 'Pengeluaran', 'route' => 'finance.expenses', 'icon' => 'arrow-up-tray', 'active' => 'finance.expenses', 'roles' => [Role::Foundation]],
                 ['label' => 'Kas', 'route' => 'finance.cash', 'icon' => 'wallet', 'active' => 'finance.cash', 'roles' => [Role::Treasurer, Role::Principal, Role::Foundation]],
-                ['label' => 'Tabungan', 'route' => 'savings.index', 'icon' => 'banknotes', 'active' => 'savings.*', 'roles' => [Role::Principal, Role::Foundation]],
+                ['label' => 'Tabungan', 'route' => 'savings.index', 'icon' => 'banknotes', 'active' => 'savings.*', 'roles' => [Role::Principal, Role::Foundation, Role::Teller]],
                 ['label' => 'Anggaran', 'route' => 'budgets.index', 'icon' => 'clipboard-document-check', 'active' => 'budgets.*', 'roles' => [Role::Treasurer, Role::Principal, Role::Foundation]],
                 ['label' => 'Laporan', 'route' => 'reports.index', 'icon' => 'chart-pie', 'active' => 'reports.*', 'roles' => [Role::Treasurer, Role::Principal, Role::Foundation]],
                 ['label' => 'Tagihan', 'route' => 'guardian.bills', 'icon' => 'document-text', 'active' => 'guardian.bills', 'roles' => [Role::Guardian]],

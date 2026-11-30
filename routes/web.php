@@ -49,7 +49,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::livewire('pengeluaran', 'pages::finance.expenses')->name('finance.expenses');
         });
 
-        Route::middleware('role:kepala_sekolah,yayasan')->group(function () {
+        Route::middleware('role:kepala_sekolah,yayasan,teller')->group(function () {
             Route::livewire('tabungan', 'pages::savings.index')->name('savings.index');
             Route::livewire('tabungan/siswa/{student}', 'pages::savings.student')->name('savings.student');
         });

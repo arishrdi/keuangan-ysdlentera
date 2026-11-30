@@ -9,13 +9,13 @@ use App\Models\Student;
 use App\Models\User;
 use Livewire\Livewire;
 
-it('opens the savings pages for the principal and foundation only', function () {
+it('opens the savings pages for the principal, foundation and teller only', function () {
     $student = Student::factory()->create();
 
     $treasurer = User::factory()->treasurer()->create();
     $this->actingAs($treasurer)->withSession([Level::SESSION_KEY => Level::ALL])->get(route('savings.index'))->assertForbidden();
 
-    foreach (['principal', 'foundation'] as $state) {
+    foreach (['principal', 'foundation', 'teller'] as $state) {
         $user = User::factory()->{$state}()->create();
         $this->actingAs($user)->withSession([Level::SESSION_KEY => Level::ALL])->get(route('savings.index'))->assertOk();
         $this->actingAs($user)->withSession([Level::SESSION_KEY => Level::ALL])->get(route('savings.student', $student))->assertOk();
@@ -54,6 +54,37 @@ it('forbids the principal from recording savings', function () {
     $this->actingAs(User::factory()->principal()->create());
 
     Livewire::test('pages::savings.index')->call('open', $student->id, 'setoran')->assertForbidden();
+});
+
+it('lets the teller record deposits and withdrawals but not opening balances or cancellations', function () {
+    $student = Student::factory()->create();
+    $entry = SavingsTransaction::factory()->for($student)->create(['amount' => 30_000]);
+    $this->actingAs(User::factory()->teller()->create());
+
+    Livewire::test('pages::savings.index')
+        ->call('open', $student->id, 'setoran')
+        ->set('amount', 20_000)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    Livewire::test('pages::savings.student', ['student' => $student])
+        ->call('open', 'penarikan')
+        ->set('amount', 10_000)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($student->savingsBalance())->toBe(40_000);
+
+    Livewire::test('pages::savings.student', ['student' => $student])->call('open', 'saldo_awal')->assertForbidden();
+    Livewire::test('pages::savings.student', ['student' => $student])->call('confirmCancel', $entry->id)->assertForbidden();
+});
+
+it('forbids a level-locked teller from recording savings of another level', function () {
+    $student = Student::factory()->for(Level::factory()->smp())->create();
+    $this->actingAs(User::factory()->teller()->forLevel(Level::factory()->sd()->create())->create());
+
+    Livewire::test('pages::savings.index')->call('open', $student->id, 'setoran')->assertForbidden();
+    $this->get(route('savings.student', $student))->assertForbidden();
 });
 
 it('prefills the full balance when withdrawing for a former student', function () {
