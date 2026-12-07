@@ -119,6 +119,14 @@ class User extends Authenticatable
         ]);
     }
 
+    /**
+     * Generate an easy-to-type initial password for a guardian, e.g. "abcd1234".
+     */
+    public static function generateGuardianPassword(): string
+    {
+        return Str::lower(Str::random(4)).random_int(1000, 9999);
+    }
+
     public function hasRole(Role ...$roles): bool
     {
         return in_array($this->role, $roles, true);

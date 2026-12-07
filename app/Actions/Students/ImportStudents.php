@@ -173,7 +173,7 @@ class ImportStudents
                 $guardian = User::query()->where('phone', $data['hp_wali'])->first();
 
                 if ($guardian === null) {
-                    $password = Str::lower(Str::random(4)).random_int(1000, 9999);
+                    $password = User::generateGuardianPassword();
 
                     $guardian = (new User([
                         'name' => $data['nama_wali'],
