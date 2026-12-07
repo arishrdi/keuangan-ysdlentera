@@ -175,13 +175,14 @@ class ImportStudents
                 if ($guardian === null) {
                     $password = Str::lower(Str::random(4)).random_int(1000, 9999);
 
-                    $guardian = User::query()->create([
+                    $guardian = (new User([
                         'name' => $data['nama_wali'],
                         'phone' => $data['hp_wali'],
                         'email' => $data['email_wali'],
-                        'password' => $password,
                         'role' => Role::Guardian,
-                    ]);
+                    ]))->setPassword($password);
+
+                    $guardian->save();
 
                     $result['guardians_created'][] = ['name' => $guardian->name, 'phone' => (string) $guardian->phone, 'password' => $password];
                 } else {

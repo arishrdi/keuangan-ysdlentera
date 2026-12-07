@@ -25,6 +25,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string|null $address
  * @property Carbon|null $email_verified_at
  * @property string $password
+ * @property string|null $plain_password
  * @property Role $role
  * @property int|null $level_id
  * @property bool $is_active
@@ -36,7 +37,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property Carbon|null $updated_at
  */
 #[Fillable(['name', 'username', 'email', 'phone', 'address', 'password', 'role', 'level_id', 'is_active'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
+#[Hidden(['password', 'plain_password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -52,6 +53,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'plain_password' => 'encrypted',
             'role' => Role::class,
             'is_active' => 'boolean',
             'two_factor_confirmed_at' => 'datetime',
@@ -104,6 +106,17 @@ class User extends Authenticatable
         $levelId = $level instanceof Level ? $level->id : $level;
 
         $query->where(fn (Builder $query) => $query->whereNull('level_id')->orWhere('level_id', $levelId));
+    }
+
+    /**
+     * Set a new password; guardians also keep a readable copy so admins can look it up.
+     */
+    public function setPassword(string $password): static
+    {
+        return $this->forceFill([
+            'password' => $password,
+            'plain_password' => $this->hasRole(Role::Guardian) ? $password : null,
+        ]);
     }
 
     public function hasRole(Role ...$roles): bool

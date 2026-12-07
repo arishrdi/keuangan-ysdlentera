@@ -42,9 +42,7 @@ new #[Title('Security settings')] class extends Component {
             throw $e;
         }
 
-        Auth::user()->update([
-            'password' => $validated['password'],
-        ]);
+        Auth::user()->setPassword($validated['password'])->save();
 
         $this->reset('current_password', 'password', 'password_confirmation');
 

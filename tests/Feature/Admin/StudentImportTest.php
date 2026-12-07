@@ -108,6 +108,7 @@ it('imports valid rows, places students in classes and creates or links guardian
         ->and($newGuardian->students()->pluck('name')->sort()->values()->all())->toBe(['Ahmad', 'Aisyah'])
         ->and($newGuardian->students()->where('name', 'Ahmad')->sole()->pivot->relationship)->toBe('Ayah')
         ->and(Hash::check($result['guardians_created'][0]['password'], $newGuardian->password))->toBeTrue()
+        ->and($newGuardian->plain_password)->toBe($result['guardians_created'][0]['password'])
         ->and($existingGuardian->students()->sole()->name)->toBe('Fatimah')
         ->and(Student::query()->count())->toBe(3);
 });

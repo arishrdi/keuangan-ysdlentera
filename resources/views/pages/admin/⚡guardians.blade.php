@@ -153,11 +153,13 @@ new #[Title('Wali Murid')] class extends Component {
             ->put('role', Role::Guardian)
             ->all();
 
+        $guardian = User::query()->findOrNew($this->editingId)->fill($attributes);
+
         if (filled($validated['password'])) {
-            $attributes['password'] = $validated['password'];
+            $guardian->setPassword($validated['password']);
         }
 
-        $guardian = User::query()->updateOrCreate(['id' => $this->editingId], $attributes);
+        $guardian->save();
 
         ActivityLog::record(
             $this->editingId ? 'guardian.updated' : 'guardian.created',
@@ -263,6 +265,7 @@ new #[Title('Wali Murid')] class extends Component {
                 <tr>
                     <th>Nama wali</th>
                     <th>Kontak</th>
+                    <th>Password</th>
                     <th>Anak terhubung</th>
                     <th>Status</th>
                     <th class="text-end">Aksi</th>
@@ -273,6 +276,19 @@ new #[Title('Wali Murid')] class extends Component {
                     <tr wire:key="guardian-{{ $guardian->id }}">
                         <td class="font-medium">{{ $guardian->name }}</td>
                         <td class="text-sm">{{ $guardian->phone }}<br><span class="text-base-content/60">{{ $guardian->email }}</span></td>
+                        <td>
+                            @if (filled($guardian->plain_password))
+                                <div class="flex items-center gap-1" x-data="{ shown: false }">
+                                    <code class="text-sm" x-text="shown ? @js($guardian->plain_password) : '••••••••'">••••••••</code>
+                                    <button type="button" class="btn btn-xs btn-ghost btn-square" x-on:click="shown = ! shown" x-bind:aria-label="shown ? 'Sembunyikan password' : 'Lihat password'">
+                                        <x-icon name="eye" class="size-4" x-show="! shown" />
+                                        <x-icon name="eye-slash" class="size-4" x-show="shown" x-cloak />
+                                    </button>
+                                </div>
+                            @else
+                                <span class="text-sm text-base-content/60" title="Password dibuat sebelum fitur ini ada. Ubah password wali agar tersimpan.">Tidak tersimpan</span>
+                            @endif
+                        </td>
                         <td>
                             <ul class="space-y-1 text-sm">
                                 @forelse ($guardian->students as $student)
@@ -316,7 +332,7 @@ new #[Title('Wali Murid')] class extends Component {
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="5" class="py-8 text-center text-base-content/60">Tidak ada wali murid.</td>
+                        <td colspan="6" class="py-8 text-center text-base-content/60">Tidak ada wali murid.</td>
                     </tr>
                 @endforelse
             </tbody>

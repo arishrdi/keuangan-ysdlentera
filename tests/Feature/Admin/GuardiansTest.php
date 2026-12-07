@@ -4,6 +4,7 @@ use App\Enums\Role;
 use App\Models\ActivityLog;
 use App\Models\Student;
 use App\Models\User;
+use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 
 it('creates a guardian account with a normalized phone number', function () {
@@ -21,6 +22,41 @@ it('creates a guardian account with a normalized phone number', function () {
     expect($guardian->role)->toBe(Role::Guardian)
         ->and($guardian->phone)->toBe('081211112222')
         ->and($guardian->email)->toBeNull();
+});
+
+it('keeps a readable copy of the guardian password for admins while login uses the hash', function () {
+    $this->actingAs(User::factory()->admin()->create());
+
+    Livewire::test('pages::admin.guardians')
+        ->set('name', 'Pak Ahmad')
+        ->set('phone', '081211112222')
+        ->set('password', 'rahasia123')
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertSee('rahasia123');
+
+    $guardian = User::query()->where('name', 'Pak Ahmad')->sole();
+
+    expect($guardian->plain_password)->toBe('rahasia123')
+        ->and(Hash::check('rahasia123', $guardian->password))->toBeTrue()
+        ->and($guardian->getRawOriginal('plain_password'))->not->toBe('rahasia123')
+        ->and($guardian->toArray())->not->toHaveKey('plain_password');
+
+    Livewire::test('pages::admin.guardians')
+        ->call('edit', $guardian->id)
+        ->set('password', 'barulagi456')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($guardian->refresh()->plain_password)->toBe('barulagi456');
+});
+
+it('does not keep a readable password for staff accounts', function () {
+    $staff = User::factory()->treasurer()->create();
+
+    $staff->setPassword('rahasia123')->save();
+
+    expect($staff->refresh()->plain_password)->toBeNull();
 });
 
 it('rejects a phone number already used by another account', function () {
