@@ -75,7 +75,7 @@
     @endif
 
     <div class="footer">
-        Dicetak oleh {{ auth()->user()?->name ?? 'sistem' }} melalui SIKEU Lentera pada {{ now()->translatedFormat('j F Y H:i') }}
+        Dicetak oleh {{ auth()->user()?->name ?? 'sistem' }} melalui {{ config('app.name') }} pada {{ now()->translatedFormat('j F Y H:i') }}
     </div>
 </body>
 </html>

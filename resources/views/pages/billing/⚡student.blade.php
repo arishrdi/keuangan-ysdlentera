@@ -2,6 +2,7 @@
 
 use App\Actions\Billing\ApplyBillDiscount;
 use App\Actions\Billing\CancelBill;
+use App\Actions\Billing\DeleteBills;
 use App\Actions\Billing\UpdateBill;
 use App\Actions\Payments\SubmitPayment;
 use App\Enums\PaymentMethod;
@@ -79,6 +80,7 @@ new class extends Component {
         return $this->student->bills()
             ->with(['paymentCategory', 'academicYear', 'items'])
             ->withPendingAmount()
+            ->withExists('allocations')
             ->when(! $this->showSettled, fn ($query) => $query->outstanding())
             ->orderByRaw('due_date is null')
             ->orderBy('due_date')
@@ -271,6 +273,23 @@ new class extends Component {
         unset($this->allocations[$this->actionBillId], $this->bills);
     }
 
+    public function deleteBill(int $billId, DeleteBills $deleteBills): void
+    {
+        $this->authorize('manage-billing');
+
+        $billIds = $this->student->bills()->whereKey($billId)->pluck('id')->all();
+
+        if ($deleteBills->handle($billIds) === 0) {
+            $this->dispatch('toast', variant: 'warning', text: 'Tagihan yang memiliki riwayat pembayaran tidak bisa dihapus.');
+            unset($this->bills);
+
+            return;
+        }
+
+        $this->dispatch('toast', variant: 'success', text: 'Tagihan dihapus permanen.');
+        unset($this->allocations[$billId], $this->bills);
+    }
+
     public function render(): mixed
     {
         return $this->view()->title('Tagihan '.$this->student->name);
@@ -355,8 +374,8 @@ new class extends Component {
                         </td>
                         @if ($this->canManage)
                             <td class="text-end">
-                                @if (in_array($bill->status, \App\Enums\BillStatus::outstanding(), true))
-                                    <div class="flex justify-end gap-1">
+                                <div class="flex justify-end gap-1">
+                                    @if (in_array($bill->status, \App\Enums\BillStatus::outstanding(), true))
                                         @if ($bill->paid_amount === 0 && ! $bill->pending_amount)
                                             <button type="button" class="btn btn-xs btn-ghost" wire:click="openEdit({{ $bill->id }})">Ubah</button>
                                         @endif
@@ -364,8 +383,18 @@ new class extends Component {
                                         @if ($bill->paid_amount === 0)
                                             <button type="button" class="btn btn-xs btn-ghost text-error" wire:click="openCancellation({{ $bill->id }})">Batalkan</button>
                                         @endif
-                                    </div>
-                                @endif
+                                    @endif
+                                    @if (in_array($bill->status, [\App\Enums\BillStatus::Unpaid, \App\Enums\BillStatus::Cancelled], true) && ! $bill->allocations_exists)
+                                        <x-confirm-button
+                                            class="btn btn-xs btn-ghost text-error"
+                                            action="deleteBill({{ $bill->id }})"
+                                            title="Hapus permanen tagihan"
+                                            :message="'Tagihan '.$bill->description.' akan dihapus permanen dan tidak bisa dikembalikan.'"
+                                            confirm-label="Hapus permanen"
+                                            danger
+                                        >Hapus</x-confirm-button>
+                                    @endif
+                                </div>
                             </td>
                         @endif
                     </tr>

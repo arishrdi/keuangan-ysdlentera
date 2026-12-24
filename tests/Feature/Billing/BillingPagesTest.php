@@ -3,6 +3,7 @@
 use App\Enums\BillStatus;
 use App\Enums\PaymentStatus;
 use App\Models\AcademicYear;
+use App\Models\ActivityLog;
 use App\Models\Bill;
 use App\Models\FeeRate;
 use App\Models\Level;
@@ -167,4 +168,174 @@ it('lets the treasurer verify and reject payments but not the principal', functi
         ->assertHasNoErrors();
 
     expect($payment->refresh()->status)->toBe(PaymentStatus::Verified);
+});
+
+it('ticks every unpaid bill of the current filter across all pages', function () {
+    $this->actingAs(User::factory()->treasurer()->create());
+    $year = AcademicYear::factory()->active()->create();
+    $spp = PaymentCategory::factory()->spp()->create();
+    $student = Student::factory()->create();
+    $unpaid = Bill::factory()->count(35)->forStudent($student)->for($year)->for($spp)->create();
+    Bill::factory()->forStudent($student)->for($year)->for($spp)->create(['paid_amount' => 10_000, 'status' => BillStatus::Partial]);
+    Bill::factory()->forStudent($student)->for($year)->for($spp)->create(['status' => BillStatus::Cancelled]);
+    $pending = Bill::factory()->forStudent($student)->for($year)->for($spp)->create();
+    Payment::factory()->for($student)->create(['status' => PaymentStatus::Pending])
+        ->allocations()->create(['bill_id' => $pending->id, 'amount' => 10_000]);
+    Bill::factory()->forStudent($student)->for($year)->for(PaymentCategory::factory()->dpp())->create();
+
+    Livewire::test('pages::billing.index')
+        ->set('categoryId', $spp->id)
+        ->call('selectAllBills')
+        ->assertSet('selectedBillIds', $unpaid->map(fn (Bill $bill) => (string) $bill->id)->all())
+        ->call('nextPage')
+        ->assertCount('selectedBillIds', 35)
+        ->set('categoryId', null)
+        ->assertSet('selectedBillIds', []);
+});
+
+it('cancels the ticked bills and skips those paid in the meantime', function () {
+    $this->actingAs(User::factory()->treasurer()->create());
+    $year = AcademicYear::factory()->active()->create();
+    [$first, $second, $paid, $unticked] = Bill::factory()->count(4)->for($year)->create();
+
+    $page = Livewire::test('pages::billing.index')
+        ->set('selectedBillIds', [(string) $first->id, (string) $second->id, (string) $paid->id])
+        ->call('openCancellation')
+        ->assertDispatched('open-modal', name: 'bills-cancel')
+        ->call('cancelSelectedBills')
+        ->assertHasErrors(['cancellationReason' => 'required']);
+
+    Payment::factory()->for($paid->student)->create(['status' => PaymentStatus::Pending])
+        ->allocations()->create(['bill_id' => $paid->id, 'amount' => 10_000]);
+
+    $page->set('cancellationReason', 'Salah terbit')
+        ->call('cancelSelectedBills')
+        ->assertHasNoErrors()
+        ->assertSet('selectedBillIds', [])
+        ->assertDispatched('toast', variant: 'warning', text: '2 tagihan dibatalkan. 1 dilewati karena sudah ada pembayaran atau sudah dibatalkan.');
+
+    expect($first->refresh()->status)->toBe(BillStatus::Cancelled)
+        ->and($first->cancellation_reason)->toBe('Salah terbit')
+        ->and($first->cancelled_at)->not->toBeNull()
+        ->and($second->refresh()->status)->toBe(BillStatus::Cancelled)
+        ->and($paid->refresh()->status)->toBe(BillStatus::Unpaid)
+        ->and($unticked->refresh()->status)->toBe(BillStatus::Unpaid)
+        ->and(ActivityLog::query()->where('action', 'bill.bulk_cancelled')->sole()->properties)
+        ->toMatchArray(['reason' => 'Salah terbit', 'bill_ids' => [$first->id, $second->id]]);
+});
+
+it('never cancels bills of a level the treasurer is not assigned to', function () {
+    $year = AcademicYear::factory()->active()->create();
+    $bill = Bill::factory()->forStudent(Student::factory()->for(Level::factory()->smp())->create())->for($year)->create();
+    $this->actingAs(User::factory()->treasurer()->create(['level_id' => Level::factory()->sd()->create()->id]));
+
+    Livewire::test('pages::billing.index')
+        ->set('selectedBillIds', [(string) $bill->id])
+        ->set('cancellationReason', 'Salah terbit')
+        ->call('cancelSelectedBills');
+
+    expect($bill->refresh()->status)->toBe(BillStatus::Unpaid);
+});
+
+it('forbids bulk cancellation and deletion for staff who cannot manage billing', function (string $method) {
+    $this->actingAs(User::factory()->principal()->create());
+    AcademicYear::factory()->active()->create();
+
+    Livewire::test('pages::billing.index')
+        ->assertDontSee('Centang semua')
+        ->call($method)
+        ->assertForbidden();
+})->with(['selectAllBills', 'openCancellation', 'cancelSelectedBills', 'openDeletion', 'deleteSelectedBills']);
+
+it('permanently deletes the ticked bills and keeps those with any payment history', function () {
+    $this->actingAs(User::factory()->treasurer()->create());
+    $year = AcademicYear::factory()->active()->create();
+    [$unpaid, $rejected, $unticked] = Bill::factory()->count(3)->for($year)->create(['description' => 'SPP Juli', 'amount' => 150_000]);
+    $partial = Bill::factory()->for($year)->create(['paid_amount' => 10_000, 'status' => BillStatus::Partial]);
+    Payment::factory()->for($rejected->student)->create(['status' => PaymentStatus::Rejected])
+        ->allocations()->create(['bill_id' => $rejected->id, 'amount' => 10_000]);
+
+    Livewire::test('pages::billing.index')
+        ->set('selectedBillIds', [(string) $unpaid->id, (string) $rejected->id, (string) $partial->id])
+        ->call('openDeletion')
+        ->assertDispatched('open-modal', name: 'bills-delete')
+        ->call('deleteSelectedBills')
+        ->assertHasNoErrors()
+        ->assertSet('selectedBillIds', [])
+        ->assertDispatched('toast', variant: 'warning', text: '1 tagihan dihapus permanen. 2 dilewati karena memiliki riwayat pembayaran.');
+
+    expect(Bill::query()->orderBy('id')->pluck('id')->all())->toBe([$rejected->id, $unticked->id, $partial->id])
+        ->and(ActivityLog::query()->where('action', 'bill.deleted')->sole()->properties['bills'])
+        ->toBe([['id' => $unpaid->id, 'student' => $unpaid->student->name, 'description' => 'SPP Juli', 'amount' => 150_000, 'status' => 'belum_bayar']]);
+});
+
+it('ticks and deletes cancelled bills when only cancelled bills are listed', function () {
+    $this->actingAs(User::factory()->treasurer()->create());
+    $year = AcademicYear::factory()->active()->create();
+    $cancelled = Bill::factory()->for($year)->create(['status' => BillStatus::Cancelled]);
+    $unpaid = Bill::factory()->for($year)->create();
+
+    Livewire::test('pages::billing.index')
+        ->set('status', BillStatus::Cancelled->value)
+        ->call('selectAllBills')
+        ->assertSet('selectedBillIds', [(string) $cancelled->id])
+        ->call('deleteSelectedBills');
+
+    expect(Bill::query()->pluck('id')->all())->toBe([$unpaid->id]);
+});
+
+it('never deletes bills of a level the treasurer is not assigned to', function () {
+    $year = AcademicYear::factory()->active()->create();
+    $bill = Bill::factory()->forStudent(Student::factory()->for(Level::factory()->smp())->create())->for($year)->create();
+    $this->actingAs(User::factory()->treasurer()->create(['level_id' => Level::factory()->sd()->create()->id]));
+
+    Livewire::test('pages::billing.index')
+        ->set('selectedBillIds', [(string) $bill->id])
+        ->call('deleteSelectedBills');
+
+    $this->assertModelExists($bill);
+});
+
+it('permanently deletes a never paid bill from the student page', function (BillStatus $status) {
+    $student = Student::factory()->create();
+    $bill = Bill::factory()->forStudent($student)->create(['status' => $status]);
+    $this->actingAs(User::factory()->treasurer()->create());
+
+    Livewire::test('pages::billing.student', ['student' => $student])
+        ->set('showSettled', true)
+        ->assertSeeHtml('deleteBill('.$bill->id.')')
+        ->call('deleteBill', $bill->id)
+        ->assertDispatched('toast', variant: 'success', text: 'Tagihan dihapus permanen.');
+
+    $this->assertModelMissing($bill);
+})->with([BillStatus::Unpaid, BillStatus::Cancelled]);
+
+it('refuses to delete a bill with payment history or of another student from the student page', function () {
+    $student = Student::factory()->create();
+    $rejected = Bill::factory()->forStudent($student)->create();
+    Payment::factory()->for($student)->create(['status' => PaymentStatus::Rejected])
+        ->allocations()->create(['bill_id' => $rejected->id, 'amount' => 10_000]);
+    $foreign = Bill::factory()->create();
+    $this->actingAs(User::factory()->treasurer()->create());
+
+    Livewire::test('pages::billing.student', ['student' => $student])
+        ->assertDontSeeHtml('deleteBill('.$rejected->id.')')
+        ->call('deleteBill', $rejected->id)
+        ->assertDispatched('toast', variant: 'warning', text: 'Tagihan yang memiliki riwayat pembayaran tidak bisa dihapus.')
+        ->call('deleteBill', $foreign->id);
+
+    $this->assertModelExists($rejected);
+    $this->assertModelExists($foreign);
+});
+
+it('forbids deleting a bill from the student page for staff who cannot manage billing', function () {
+    $student = Student::factory()->create();
+    $bill = Bill::factory()->forStudent($student)->create();
+    $this->actingAs(User::factory()->principal()->create());
+
+    Livewire::test('pages::billing.student', ['student' => $student])
+        ->call('deleteBill', $bill->id)
+        ->assertForbidden();
+
+    $this->assertModelExists($bill);
 });

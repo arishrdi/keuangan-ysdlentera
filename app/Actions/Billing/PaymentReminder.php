@@ -33,7 +33,7 @@ class PaymentReminder
             '',
             '*Total: '.Number::rupiah($bills->sum(fn (Bill $bill): int => $bill->remainingAmount())).'*',
             '',
-            'Pembayaran dapat dilakukan melalui aplikasi '.config('app.name').' ('.route('dashboard').') atau tunai di sekolah. Mohon abaikan pesan ini bila sudah membayar.',
+            'Pembayaran dapat dilakukan melalui '.config('app.name').' ('.route('dashboard').') atau tunai di sekolah. Mohon abaikan pesan ini bila sudah membayar.',
             '',
             'Terima kasih. Wassalamu\'alaikum.',
         ]);

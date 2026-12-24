@@ -118,6 +118,29 @@ class Bill extends Model
     }
 
     /**
+     * Unpaid bills without any payment awaiting verification or already verified.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeWithoutPayments(Builder $query): void
+    {
+        $query->where('status', BillStatus::Unpaid)->whereDoesntHave(
+            'allocations.payment',
+            fn (Builder $query) => $query->whereIn('status', [PaymentStatus::Pending, PaymentStatus::Verified]),
+        );
+    }
+
+    /**
+     * Unpaid or cancelled bills no payment was ever submitted for, not even a rejected or cancelled one.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeNeverPaid(Builder $query): void
+    {
+        $query->whereIn('status', [BillStatus::Unpaid, BillStatus::Cancelled])->whereDoesntHave('allocations');
+    }
+
+    /**
      * Add the sum of allocations from payments still awaiting verification as `pending_amount`.
      *
      * @param  Builder<self>  $query

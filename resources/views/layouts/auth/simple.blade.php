@@ -13,7 +13,8 @@
                 </a>
 
                 <div class="relative mt-auto max-w-sm">
-                    <p class="text-3xl font-bold leading-tight tracking-tight">Sistem Keuangan Sekolah</p>
+                    <p class="text-3xl font-bold leading-tight tracking-tight">PELITA</p>
+                    <p class="mt-1 text-lg font-medium">Aplikasi Keuangan Lentera Digital</p>
                     <p class="mt-3 text-neutral-content/75">Tagihan, pembayaran, kas, tabungan, dan anggaran PAUD, SD, dan SMP Lentera.</p>
                 </div>
             </aside>
@@ -21,7 +22,7 @@
             <main class="flex flex-col items-center justify-center gap-8 p-6 md:p-10">
                 <a href="{{ route('home') }}" class="flex flex-col items-center gap-2 rounded-field lg:hidden" wire:navigate>
                     <img src="{{ asset('images/logo.png') }}" alt="{{ config('app.name') }}" class="w-56 rounded-box" />
-                    <span class="text-sm font-medium text-base-content/70">Sistem Keuangan Sekolah</span>
+                    <span class="text-center text-sm font-medium text-base-content/70">{{ config('app.name') }}</span>
                 </a>
 
                 <div class="panel w-full max-w-sm p-6 sm:p-8">

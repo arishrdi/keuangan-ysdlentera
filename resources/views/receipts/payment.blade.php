@@ -96,7 +96,7 @@
                     <strong style="color: #dc2626">Kuitansi ini telah DIBATALKAN</strong> pada {{ $payment->cancelled_at?->translatedFormat('j F Y H:i') }}.<br>
                     Alasan: {{ $payment->cancellation_reason }}<br>
                 @endif
-                Dicetak oleh sistem SIKEU Lentera pada {{ now()->translatedFormat('j F Y H:i') }}.<br>
+                Dicetak oleh {{ config('app.name') }} pada {{ now()->translatedFormat('j F Y H:i') }}.<br>
                 Kuitansi ini sah tanpa tanda tangan.
             </td>
             <td class="right">
