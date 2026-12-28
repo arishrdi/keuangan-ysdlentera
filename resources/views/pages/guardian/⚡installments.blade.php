@@ -35,7 +35,7 @@ new #[Title('Cicilan')] class extends Component {
         @forelse ($this->bills as $bill)
             @php
                 $verified = $bill->allocations->filter(fn ($allocation) => $allocation->payment->status === \App\Enums\PaymentStatus::Verified);
-                $paidPercent = $bill->netAmount() > 0 ? (int) floor($bill->paid_amount / $bill->netAmount() * 100) : 0;
+                $paidPercent = $bill->netAmount() > 0 ? (int) floor($bill->paid_amount / $bill->netAmount() * 100) : 100;
             @endphp
             <section class="panel p-5 shadow-sm" wire:key="installment-{{ $bill->id }}">
                 <div class="flex items-start justify-between gap-3">
@@ -54,7 +54,7 @@ new #[Title('Cicilan')] class extends Component {
                     <p class="text-sm font-semibold">{{ $paidPercent }}%</p>
                 </div>
 
-                <progress class="progress progress-primary mt-2 h-2.5 w-full" value="{{ $bill->paid_amount }}" max="{{ max($bill->netAmount(), 1) }}" aria-label="Terbayar {{ $paidPercent }} persen"></progress>
+                <progress class="progress progress-primary mt-2 h-2.5 w-full" value="{{ $paidPercent }}" max="100" aria-label="Terbayar {{ $paidPercent }} persen"></progress>
 
                 <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
                     <div><dt class="text-xs text-base-content/60">Total</dt><dd class="font-semibold">{{ \Illuminate\Support\Number::rupiah($bill->netAmount()) }}</dd></div>

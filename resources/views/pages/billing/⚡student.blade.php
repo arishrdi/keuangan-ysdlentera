@@ -233,11 +233,11 @@ new class extends Component {
 
         $this->validate([
             'editDescription' => ['required', 'string', 'max:255'],
-            'editAmount' => ['required', 'integer', 'min:1'],
+            'editAmount' => ['required', 'integer', 'min:0'],
             'editDueDate' => ['nullable', 'date'],
         ], [], ['editDescription' => 'keterangan', 'editAmount' => 'nominal', 'editDueDate' => 'jatuh tempo']);
 
-        $updateBill->handle(
+        $bill = $updateBill->handle(
             $this->actionBill,
             $this->editDescription,
             $this->editAmount,
@@ -245,7 +245,7 @@ new class extends Component {
         );
 
         $this->dispatch('close-modal', name: 'bill-edit');
-        $this->dispatch('toast', variant: 'success', text: 'Tagihan diperbarui.');
+        $this->dispatch('toast', variant: 'success', text: $bill->isFree() ? 'Tagihan digratiskan dan berstatus lunas.' : 'Tagihan diperbarui.');
         unset($this->allocations[$this->actionBillId], $this->bills);
     }
 
@@ -375,16 +375,18 @@ new class extends Component {
                         @if ($this->canManage)
                             <td class="text-end">
                                 <div class="flex justify-end gap-1">
-                                    @if (in_array($bill->status, \App\Enums\BillStatus::outstanding(), true))
+                                    @if ($bill->isFree() || in_array($bill->status, \App\Enums\BillStatus::outstanding(), true))
                                         @if ($bill->paid_amount === 0 && ! $bill->pending_amount)
                                             <button type="button" class="btn btn-xs btn-ghost" wire:click="openEdit({{ $bill->id }})">Ubah</button>
                                         @endif
-                                        <button type="button" class="btn btn-xs btn-ghost" wire:click="openDiscount({{ $bill->id }})">Potongan</button>
+                                        @if ($bill->amount > 0)
+                                            <button type="button" class="btn btn-xs btn-ghost" wire:click="openDiscount({{ $bill->id }})">Potongan</button>
+                                        @endif
                                         @if ($bill->paid_amount === 0)
                                             <button type="button" class="btn btn-xs btn-ghost text-error" wire:click="openCancellation({{ $bill->id }})">Batalkan</button>
                                         @endif
                                     @endif
-                                    @if (in_array($bill->status, [\App\Enums\BillStatus::Unpaid, \App\Enums\BillStatus::Cancelled], true) && ! $bill->allocations_exists)
+                                    @if (($bill->isFree() || in_array($bill->status, [\App\Enums\BillStatus::Unpaid, \App\Enums\BillStatus::Cancelled], true)) && ! $bill->allocations_exists)
                                         <x-confirm-button
                                             class="btn btn-xs btn-ghost text-error"
                                             action="deleteBill({{ $bill->id }})"
@@ -522,7 +524,10 @@ new class extends Component {
                         <p class="mt-1 text-xs text-base-content/60">Nominal tagihan seragam mengikuti item dan tidak bisa diubah.</p>
                     </div>
                 @else
-                    <x-money-input wire:model="editAmount" label="Nominal" required />
+                    <div>
+                        <x-money-input wire:model="editAmount" label="Nominal" required />
+                        <p class="mt-1 text-xs text-base-content/60">Isi 0 untuk tagihan gratis. Tagihan gratis langsung berstatus lunas.</p>
+                    </div>
                 @endif
                 @if ($this->actionBill?->discount_amount > 0)
                     <p class="text-xs text-info">Tagihan ini memiliki potongan {{ \Illuminate\Support\Number::rupiah($this->actionBill->discount_amount) }}. Nominal tidak boleh lebih kecil dari potongan.</p>

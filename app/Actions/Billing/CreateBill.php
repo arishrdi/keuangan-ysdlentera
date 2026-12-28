@@ -16,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Create a single bill for one student: a manual bill (e.g. arrears from before the system)
- * or an itemized uniform bill.
+ * or an itemized uniform bill. An amount of zero creates a free bill, which is settled right away.
  */
 class CreateBill
 {
@@ -33,12 +33,12 @@ class CreateBill
         array $uniformQuantities = [],
     ): Bill {
         return DB::transaction(function () use ($student, $category, $academicYear, $description, $amount, $dueDate, $uniformQuantities): Bill {
-            $items = $category->isUniform() ? $this->uniformItems($student, $uniformQuantities) : [];
-            $total = $category->isUniform() ? array_sum(array_column($items, 'subtotal')) : (int) $amount;
-
-            if ($total <= 0) {
-                throw ValidationException::withMessages(['amount' => 'Nominal tagihan harus lebih dari nol.']);
+            if (! $category->isUniform() && ($amount === null || $amount < 0)) {
+                throw ValidationException::withMessages(['amount' => 'Nominal tagihan wajib diisi dan tidak boleh kurang dari nol.']);
             }
+
+            $items = $category->isUniform() ? $this->uniformItems($student, $uniformQuantities) : [];
+            $total = $category->isUniform() ? array_sum(array_column($items, 'subtotal')) : $amount;
 
             $bill = Bill::query()->create([
                 'student_id' => $student->id,
@@ -48,7 +48,7 @@ class CreateBill
                 'description' => $description,
                 'amount' => $total,
                 'due_date' => $dueDate?->toDateString(),
-                'status' => BillStatus::Unpaid,
+                'status' => $total === 0 ? BillStatus::Paid : BillStatus::Unpaid,
                 'created_by' => Auth::id(),
             ]);
 

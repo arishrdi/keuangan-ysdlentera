@@ -131,13 +131,16 @@ class Bill extends Model
     }
 
     /**
-     * Unpaid or cancelled bills no payment was ever submitted for, not even a rejected or cancelled one.
+     * Unpaid, free or cancelled bills no payment was ever submitted for, not even a rejected or cancelled one.
      *
      * @param  Builder<self>  $query
      */
     public function scopeNeverPaid(Builder $query): void
     {
-        $query->whereIn('status', [BillStatus::Unpaid, BillStatus::Cancelled])->whereDoesntHave('allocations');
+        $query->where(fn (Builder $query) => $query
+            ->whereIn('status', [BillStatus::Unpaid, BillStatus::Cancelled])
+            ->orWhere(fn (Builder $query) => $query->where('status', BillStatus::Paid)->whereColumn('amount', '<=', 'discount_amount'))
+        )->whereDoesntHave('allocations');
     }
 
     /**
@@ -161,6 +164,14 @@ class Bill extends Model
     public function netAmount(): int
     {
         return max(0, $this->amount - $this->discount_amount);
+    }
+
+    /**
+     * Whether nothing is owed because the amount is zero or fully discounted. Such a bill is settled without a payment.
+     */
+    public function isFree(): bool
+    {
+        return $this->status === BillStatus::Paid && $this->netAmount() === 0;
     }
 
     /**

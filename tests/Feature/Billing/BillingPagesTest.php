@@ -137,6 +137,73 @@ it('edits an unpaid bill from the student page', function () {
         ->and($bill->due_date->toDateString())->toBe('2026-12-01');
 });
 
+it('makes a bill free from the student page and can charge it again', function () {
+    $student = Student::factory()->create();
+    $bill = Bill::factory()->forStudent($student)->create(['amount' => 150_000]);
+    $this->actingAs(User::factory()->treasurer()->create());
+
+    $page = Livewire::test('pages::billing.student', ['student' => $student])
+        ->call('openEdit', $bill->id)
+        ->set('editAmount', 0)
+        ->call('updateBill')
+        ->assertHasNoErrors()
+        ->assertDispatched('toast', variant: 'success', text: 'Tagihan digratiskan dan berstatus lunas.');
+
+    expect($bill->refresh()->amount)->toBe(0)
+        ->and($bill->status)->toBe(BillStatus::Paid);
+
+    $page->set('showSettled', true)
+        ->assertSeeHtml('openEdit('.$bill->id.')')
+        ->call('openEdit', $bill->id)
+        ->set('editAmount', 150_000)
+        ->call('updateBill')
+        ->assertHasNoErrors();
+
+    expect($bill->refresh()->status)->toBe(BillStatus::Unpaid);
+});
+
+it('deletes a free bill but not a paid one from the student page', function () {
+    $student = Student::factory()->create();
+    $free = Bill::factory()->forStudent($student)->create(['amount' => 0, 'status' => BillStatus::Paid]);
+    $paid = Bill::factory()->forStudent($student)->create(['amount' => 150_000, 'paid_amount' => 150_000, 'status' => BillStatus::Paid]);
+    $this->actingAs(User::factory()->treasurer()->create());
+
+    Livewire::test('pages::billing.student', ['student' => $student])
+        ->set('showSettled', true)
+        ->assertSeeHtml('deleteBill('.$free->id.')')
+        ->assertDontSeeHtml('deleteBill('.$paid->id.')')
+        ->call('deleteBill', $free->id)
+        ->call('deleteBill', $paid->id);
+
+    $this->assertModelMissing($free);
+    $this->assertModelExists($paid);
+});
+
+it('creates a single bill of zero as free but requires an amount', function () {
+    $level = Level::factory()->sd()->create();
+    AcademicYear::factory()->startingIn(2026)->active()->create();
+    $spp = PaymentCategory::factory()->spp()->activeFor([$level])->create();
+    $student = Student::factory()->for($level)->create();
+    $this->actingAs(User::factory()->treasurer()->create());
+    session([Level::SESSION_KEY => $level->id]);
+
+    Livewire::test('pages::billing.issue')
+        ->set('mode', 'perorangan')
+        ->set('studentId', $student->id)
+        ->set('categoryId', $spp->id)
+        ->set('description', 'SPP Januari 2027')
+        ->call('createSingle')
+        ->assertHasErrors(['amount'])
+        ->set('amount', 0)
+        ->call('createSingle')
+        ->assertHasNoErrors();
+
+    $bill = $student->bills()->sole();
+
+    expect($bill->amount)->toBe(0)
+        ->and($bill->status)->toBe(BillStatus::Paid);
+});
+
 it('lets the principal view a student page but not record payments', function () {
     $student = Student::factory()->create();
     $bill = Bill::factory()->forStudent($student)->create(['description' => 'SPP Juli 2026']);

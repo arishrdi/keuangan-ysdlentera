@@ -245,7 +245,7 @@ new #[Title('Terbitkan Tagihan')] class extends Component {
             'studentId' => ['required', 'integer', Rule::exists(Student::class, 'id')->where('level_id', $this->activeLevel->id)],
             'categoryId' => ['required', 'integer', Rule::in($this->categories->modelKeys())],
             'description' => ['required', 'string', 'max:255'],
-            'amount' => [Rule::requiredIf(! $isUniform), 'nullable', 'integer', 'min:1000'],
+            'amount' => [Rule::requiredIf(! $isUniform), 'nullable', 'integer', 'min:0'],
             'dueDate' => ['nullable', 'date'],
             'uniformQuantities.*' => ['nullable', 'integer', 'min:0', 'max:50'],
         ], [
@@ -268,7 +268,7 @@ new #[Title('Terbitkan Tagihan')] class extends Component {
             uniformQuantities: array_map('intval', array_filter($this->uniformQuantities, fn ($quantity) => (int) $quantity > 0)),
         );
 
-        $this->dispatch('toast', variant: 'success', text: 'Tagihan '.$bill->description.' untuk '.$this->student->name.' dibuat.');
+        $this->dispatch('toast', variant: 'success', text: 'Tagihan '.$bill->description.' untuk '.$this->student->name.' dibuat'.($bill->isFree() ? ' (gratis, langsung lunas).' : '.'));
         $this->reset('amount', 'uniformQuantities', 'description');
     }
 }; ?>
@@ -407,7 +407,10 @@ new #[Title('Terbitkan Tagihan')] class extends Component {
                             </div>
                         </fieldset>
                     @else
-                        <x-money-input wire:model="amount" label="Nominal" class="max-w-xs" />
+                        <div>
+                            <x-money-input wire:model="amount" label="Nominal" class="max-w-xs" />
+                            <p class="mt-1 text-xs text-base-content/60">Isi 0 untuk tagihan gratis. Tagihan gratis langsung berstatus lunas.</p>
+                        </div>
                     @endif
 
                     <div class="card-actions justify-end">

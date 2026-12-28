@@ -11,6 +11,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Correct the description, amount or due date of a bill that has no payments yet.
+ * An amount of zero makes the bill free, which settles it right away.
  * The amount of an itemized (uniform) bill follows its items and cannot be changed here.
  */
 class UpdateBill
@@ -29,8 +30,8 @@ class UpdateBill
             ]);
         }
 
-        if ($amount <= 0) {
-            throw ValidationException::withMessages(['editAmount' => 'Nominal tagihan harus lebih dari nol.']);
+        if ($amount < 0) {
+            throw ValidationException::withMessages(['editAmount' => 'Nominal tagihan tidak boleh kurang dari nol.']);
         }
 
         if ($amount < $bill->discount_amount) {
